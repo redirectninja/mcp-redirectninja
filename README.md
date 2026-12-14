@@ -29,7 +29,7 @@ Claude Desktop, Cursor and others (`mcpServers` in the app's config file):
 | Variable | |
 |---|---|
 | `REDIRECTNINJA_API_KEY` | Required. A read-only key is enough to look around. |
-| `REDIRECTNINJA_API_URL` | Optional. Defaults to `https://api.redirectninja.com/v1`;
+| `REDIRECTNINJA_API_URL` | Optional. Defaults to `https://api.redirectninja.com/v1`. |
 
 ## Tools
 
@@ -55,4 +55,16 @@ REDIRECTNINJA_API_KEY=rn_live_… node scripts/smoke.mjs list_redirects '{"limit
 npm run types:fetch    # refresh openapi.json and src/generated/api.ts from production
 ```
 
-The server is a thin client of the public API: checks, limits and the audit log live in `management-redirectninja-api`. `src/server.ts` doesn't depend on the transport, so the hosted Streamable HTTP mode (with OAuth) can be added next to `src/stdio.ts`. Write only to stderr in stdio mode: stdout is the MCP channel.
+The server is a thin client of the public API: checks, limits and the audit log live in the Redirect Ninja API. `src/server.ts` doesn't depend on the transport, so the hosted Streamable HTTP mode (with OAuth) can be added next to `src/stdio.ts`. Write only to stderr in stdio mode: stdout is the MCP channel.
+
+## Release
+
+```sh
+npm version patch               # bumps package.json and server.json, signed commit + tag
+git push && git push origin v$(node -p "require('./package.json').version")
+npm publish                     # runs typecheck, tests and build first
+mcp-publisher login dns --domain redirectninja.com --private-key "$(…)"   # see below
+mcp-publisher publish           # lists server.json in the MCP Registry
+```
+
+The registry name `com.redirectninja/mcp` (`mcpName` in package.json, `name` in server.json) is proved by a TXT record on the apex of redirectninja.com: `v=MCPv1; k=ed25519; p=<public key>`. Keep the private key out of the repo.

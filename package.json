@@ -1,5 +1,6 @@
 {
   "name": "@redirectninja/mcp",
+  "mcpName": "com.redirectninja/mcp",
   "version": "0.1.0",
   "description": "MCP server for Redirect Ninja: let AI assistants create and manage your domain redirects.",
   "type": "module",
@@ -20,7 +21,8 @@
     "test:watch": "vitest",
     "types:fetch": "curl -sf https://api.redirectninja.com/v1/openapi.json -o openapi.json && npm run types:generate",
     "types:generate": "openapi-typescript openapi.json -o src/generated/api.ts",
-    "inspect": "npm run build && npx -y @modelcontextprotocol/inspector node dist/stdio.js"
+    "inspect": "npm run build && npx -y @modelcontextprotocol/inspector node dist/stdio.js",
+    "version": "node scripts/sync-server-json.mjs && git add server.json"
   },
   "keywords": [
     "mcp",
@@ -50,6 +52,6 @@
     "@types/node": "^24.19.5",
     "openapi-typescript": "^7.13.0",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   }
 }

@@ -5,3 +5,6 @@ dist
 .env.local
 .env.*
 !.env.example
+
+# MCP Registry DNS signing key: never commit
+*.pem

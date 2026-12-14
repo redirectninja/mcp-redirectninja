@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.redirectninja/mcp",
+  "title": "Redirect Ninja",
+  "description": "Create and manage domain and URL redirects with HTTPS, and get the DNS records to add.",
+  "version": "0.1.0",
+  "websiteUrl": "https://redirectninja.com/developers",
+  "repository": {
+    "url": "https://github.com/redirectninja/mcp-redirectninja",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@redirectninja/mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "REDIRECTNINJA_API_KEY",
+          "description": "A Redirect Ninja API key (rn_live_…), from https://account.redirectninja.com/api-keys. A read-only key is enough to look around.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "REDIRECTNINJA_API_URL",
+          "description": "The API's base URL. Leave it unset to use https://api.redirectninja.com/v1.",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
