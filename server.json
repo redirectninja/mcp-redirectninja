@@ -3,7 +3,7 @@
   "name": "com.redirectninja/mcp",
   "title": "Redirect Ninja",
   "description": "Create and manage domain and URL redirects with HTTPS, and get the DNS records to add.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://redirectninja.com/developers",
   "repository": {
     "url": "https://github.com/redirectninja/mcp-redirectninja",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "@redirectninja/mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "stdio"
       },
