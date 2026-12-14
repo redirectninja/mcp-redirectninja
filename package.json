@@ -1,0 +1,55 @@
+{
+  "name": "@redirectninja/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Redirect Ninja: let AI assistants create and manage your domain redirects.",
+  "type": "module",
+  "bin": {
+    "redirectninja-mcp": "dist/stdio.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/stdio.js",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "types:fetch": "curl -sf https://api.redirectninja.com/v1/openapi.json -o openapi.json && npm run types:generate",
+    "types:generate": "openapi-typescript openapi.json -o src/generated/api.ts",
+    "inspect": "npm run build && npx -y @modelcontextprotocol/inspector node dist/stdio.js"
+  },
+  "keywords": [
+    "mcp",
+    "redirect",
+    "redirects",
+    "domain-forwarding",
+    "redirectninja"
+  ],
+  "homepage": "https://redirectninja.com/developers",
+  "author": "Redirect Ninja",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^4.6.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/redirectninja/mcp-redirectninja.git"
+  },
+  "bugs": {
+    "url": "https://github.com/redirectninja/mcp-redirectninja/issues"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
