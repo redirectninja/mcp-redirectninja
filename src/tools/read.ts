@@ -9,8 +9,8 @@ export function registerReadTools(server: McpServer, client: RedirectNinjaClient
     server.registerTool("get_organization", {
         title: "Get organization",
         description:
-            "The Redirect Ninja organization this API key belongs to: its plan, how many domains (hostnames) it uses and may use, " +
-            "and what the key may do. Call it first to check the connection works, and before creating redirects to see whether the plan has room.",
+            "The Redirect Ninja organization the assistant is connected to (by API key or login): its plan, how many domains (hostnames) it uses and may use, " +
+            "and what the connection may do. Call it first to check the connection works, and before creating redirects to see whether the plan has room.",
         inputSchema: {},
         annotations: { readOnlyHint: true, openWorldHint: false },
     }, () => run(async () => {

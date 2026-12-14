@@ -8,3 +8,6 @@ dist
 
 # MCP Registry DNS signing key: never commit
 *.pem
+dist-lambda
+.aws-sam
+samconfig.toml
