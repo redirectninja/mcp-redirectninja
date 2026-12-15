@@ -4,8 +4,11 @@ import { RedirectNinjaClient, type ApiClientOptions } from "./client.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
 
-const pkg = createRequire(import.meta.url)("../package.json") as { version: string };
-export const VERSION = pkg.version;
+/** Set by the Lambda bundle, which has no package.json next to it; read from package.json otherwise. */
+declare const __PACKAGE_VERSION__: string | undefined;
+export const VERSION: string = typeof __PACKAGE_VERSION__ === "string"
+    ? __PACKAGE_VERSION__
+    : (createRequire(import.meta.url)("../package.json") as { version: string }).version;
 
 const INSTRUCTIONS = `Redirect Ninja forwards domains and URLs (old.com → new.com) with HTTPS, after the user points the domain's DNS to Redirect Ninja.
 To set up a redirect: get_organization (check the connection and the plan's room) → create_redirect with dry_run: true → tell the user what will be created → create_redirect → show the DNS records from its setup, in plain steps for the user's DNS provider → once the user has added them, check_redirect once.

@@ -1,0 +1,95 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Redirect Ninja hosted MCP server: Lambda behind an API Gateway HTTP API, at a custom domain
+  with an ACM certificate. Build first with `npm run bundle:lambda`.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: mcp.redirectninja.com
+  CertificateArn:
+    Type: String
+    Description: ACM certificate for DomainName, in this stack's region (issued by ACM, so it renews itself).
+  OAuthIssuer:
+    Type: String
+    Default: https://auth.redirectninja.com
+  OAuthPublicKey:
+    Type: String
+    Description: The identity service's ES256 public key, PEM on one line with \n for line breaks.
+  ApiUrl:
+    Type: String
+    Default: https://api.redirectninja.com/v1
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 29
+
+Resources:
+  McpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # A gentle ceiling for the whole server; the Redirect Ninja API limits each user on top.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      DisableExecuteApiEndpoint: true
+
+  McpFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../dist-lambda
+      Handler: index.handler
+      Environment:
+        Variables:
+          MCP_RESOURCE_URL: !Sub "https://${DomainName}/mcp"
+          OAUTH_ISSUER: !Ref OAuthIssuer
+          OAUTH_PUBLIC_KEY: !Ref OAuthPublicKey
+          REDIRECTNINJA_API_URL: !Ref ApiUrl
+          NODE_OPTIONS: --enable-source-maps
+      Events:
+        Any:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref McpApi
+            Path: /{proxy+}
+            Method: ANY
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref McpApi
+            Path: /
+            Method: GET
+
+  McpFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${McpFunction}"
+      RetentionInDays: 30
+
+  McpDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: !Ref DomainName
+      DomainNameConfigurations:
+        - CertificateArn: !Ref CertificateArn
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+
+  McpMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn: McpApiApiGatewayDefaultStage
+    Properties:
+      DomainName: !Ref McpDomain
+      ApiId: !Ref McpApi
+      Stage: $default
+
+Outputs:
+  DnsTarget:
+    Description: Point DomainName here with a CNAME (Cloudflare proxy off, grey cloud).
+    Value: !GetAtt McpDomain.RegionalDomainName
+  Endpoint:
+    Value: !Sub "https://${DomainName}/mcp"

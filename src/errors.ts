@@ -12,8 +12,10 @@ const NEXT_STEP: Record<string, string> = {
         `The user needs to create an API key at ${API_KEYS_PAGE} and set it as REDIRECTNINJA_API_KEY in this MCP server's configuration, then restart the AI app.`,
     invalid_api_key:
         `The API key is wrong, deleted or expired. The user can create a new one at ${API_KEYS_PAGE} and update REDIRECTNINJA_API_KEY in this MCP server's configuration.`,
+    invalid_token:
+        "The connection to Redirect Ninja expired or was disconnected. Ask the user to reconnect Redirect Ninja in their AI app's connector settings.",
     missing_scope:
-        `This key can't make changes. The user can create a key with write access at ${API_KEYS_PAGE} and use it instead.`,
+        `This connection can't make changes. With an API key, the user can create one with write access at ${API_KEYS_PAGE}; when they logged in, they can reconnect Redirect Ninja and allow changes.`,
     api_access_disabled:
         "Redirect Ninja has turned off API access for this organization. The user should contact support@redirectninja.com. Don't retry.",
     hostname_limit:

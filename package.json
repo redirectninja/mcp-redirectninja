@@ -22,7 +22,9 @@
     "types:fetch": "curl -sf https://api.redirectninja.com/v1/openapi.json -o openapi.json && npm run types:generate",
     "types:generate": "openapi-typescript openapi.json -o src/generated/api.ts",
     "inspect": "npm run build && npx -y @modelcontextprotocol/inspector node dist/stdio.js",
-    "version": "node scripts/sync-server-json.mjs && git add server.json"
+    "version": "node scripts/sync-server-json.mjs && git add server.json",
+    "bundle:lambda": "node scripts/bundle-lambda.mjs",
+    "serve": "npm run build && node dist/serve.js"
   },
   "keywords": [
     "mcp",
@@ -39,6 +41,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "jose": "^6.3.1",
     "zod": "^4.6.7"
   },
   "repository": {
@@ -50,6 +53,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
     "openapi-typescript": "^7.13.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

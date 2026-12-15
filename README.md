@@ -31,6 +31,10 @@ Claude Desktop, Cursor and others (`mcpServers` in the app's config file):
 | `REDIRECTNINJA_API_KEY` | Required. A read-only key is enough to look around. |
 | `REDIRECTNINJA_API_URL` | Optional. Defaults to `https://api.redirectninja.com/v1`. |
 
+### Hosted (no install, log in instead of an API key)
+
+Coming at `https://mcp.redirectninja.com/mcp`: add it as a custom connector in claude.ai, ChatGPT or any app that supports remote MCP servers, then log in to Redirect Ninja and choose the organization and permission. Running and deploying it: [docs/hosting.md](docs/hosting.md).
+
 ## Tools
 
 | Tool | API |
