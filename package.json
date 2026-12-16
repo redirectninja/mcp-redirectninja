@@ -1,7 +1,7 @@
 {
   "name": "@redirectninja/mcp",
   "mcpName": "com.redirectninja/mcp",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "description": "MCP server for Redirect Ninja: let AI assistants create and manage your domain redirects.",
   "type": "module",
   "bin": {
