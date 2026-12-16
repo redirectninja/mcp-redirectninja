@@ -79,8 +79,22 @@ npm run bundle:lambda
 sam deploy --template-file infra/template.yaml --stack-name redirectninja-mcp --resolve-s3 \
   --capabilities CAPABILITY_IAM --region <region> \
   --parameter-overrides \
-    CertificateArn=<ARN from step 4> \
-    OAuthPublicKey="$(awk 'NF {printf "%s\\n", $0}' oauth-public.pem)"
+    "CertificateArn=<ARN from step 4>" \
+    "OAuthPublicKey=\"$(awk 'NF {printf "%s\\n", $0}' oauth-public.pem)\""
+```
+
+The inner quotes around the key matter: SAM splits parameter values at spaces, and without them
+the Lambda gets only `-----BEGIN` and refuses every token (`"spki" must be SPKI formatted string`
+in its log).
+
+The production public key can also be taken from the identity service, which guarantees it is
+the one that signs the tokens:
+
+```sh
+curl -s https://auth.redirectninja.com/.well-known/jwks.json | node -e '
+  const k = JSON.parse(require("fs").readFileSync(0)).keys[0];
+  process.stdout.write(require("crypto").createPublicKey({ key: k, format: "jwk" }).export({ type: "spki", format: "pem" }));
+' > oauth-public.pem
 ```
 
 The output `DnsTarget` is the API Gateway domain to point to.
@@ -91,6 +105,9 @@ In Cloudflare: `mcp` CNAME `<DnsTarget>`, **proxy off** (grey cloud), so visitor
 certificate directly.
 
 ### 7. Check
+
+The Lambda logs one line per request (method, path, status, MCP call, and why a token was
+refused; never the token): `aws logs tail /aws/lambda/<function name> --region <region> --since 15m`.
 
 ```sh
 curl https://mcp.redirectninja.com/.well-known/oauth-protected-resource/mcp

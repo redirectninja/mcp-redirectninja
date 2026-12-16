@@ -19,11 +19,39 @@ export interface HttpApiResult {
 }
 
 let handle: HttpHandler | undefined;
+/** Why this request's token was refused; a Lambda container handles one request at a time. */
+let refused: string | undefined;
 
 /** AWS Lambda entry point behind API Gateway (HTTP API). Built once per warm container. */
 export async function handler(event: HttpApiEvent): Promise<HttpApiResult> {
-    handle ??= createHttpHandler(httpOptionsFromEnv());
-    return toResult(await handle(toRequest(event)));
+    refused = undefined;
+    handle ??= createHttpHandler({ ...httpOptionsFromEnv(), onTokenRefused: reason => { refused = reason; } });
+    const result = await toResult(await handle(toRequest(event)));
+    console.log(JSON.stringify(requestLine(event, result.statusCode, refused)));
+    return result;
+}
+
+/** One log line per request: enough to follow an app's login and calls, without tokens or bodies. */
+export function requestLine(event: HttpApiEvent, status: number, refused?: string) {
+    let rpc: string | undefined;
+    if (event.requestContext.http.method === "POST" && event.body) {
+        try {
+            const text = event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body;
+            const parsed = JSON.parse(text);
+            rpc = (Array.isArray(parsed) ? parsed : [parsed]).map((m: { method?: string; params?: { name?: string } }) =>
+                m.method === "tools/call" ? `tools/call:${m.params?.name}` : m.method).join(",");
+        } catch { rpc = "unparsable"; }
+    }
+    const header = (name: string) => event.headers?.[name] ?? event.headers?.[name.toLowerCase()];
+    return {
+        method: event.requestContext.http.method,
+        path: event.rawPath,
+        status,
+        rpc,
+        auth: header("authorization") ? "bearer" : "none",
+        refused,
+        agent: header("user-agent"),
+    };
 }
 
 export function toRequest(event: HttpApiEvent): Request {

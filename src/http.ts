@@ -21,6 +21,8 @@ export interface HttpOptions {
     apiBaseUrl?: string;
     fetch?: typeof fetch;
     scopes?: string[];
+    /** Told why a token was refused, for the logs; never given the token itself. */
+    onTokenRefused?: (reason: string) => void;
 }
 
 export type HttpHandler = (request: Request) => Promise<Response>;
@@ -75,7 +77,9 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
         try {
             await jwtVerify(token, await key, { issuer, audience: options.resourceUrl, algorithms: ["ES256"] });
             return true;
-        } catch {
+        } catch (err) {
+            const e = err as { code?: string; message?: string };
+            options.onTokenRefused?.(`${e.code ?? "error"}: ${e.message ?? String(err)}`);
             return false;
         }
     }
