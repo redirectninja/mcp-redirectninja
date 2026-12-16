@@ -5,6 +5,22 @@
   "description": "Create and manage domain and URL redirects with HTTPS, and get the DNS records to add.",
   "version": "0.1.2",
   "websiteUrl": "https://redirectninja.com/developers",
+  "icons": [
+    {
+      "src": "https://redirectninja.com/img/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    },
+    {
+      "src": "https://redirectninja.com/img/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "300x300"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/redirectninja/mcp-redirectninja",
     "source": "github"
