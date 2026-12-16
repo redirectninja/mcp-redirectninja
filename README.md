@@ -1,8 +1,20 @@
 # @redirectninja/mcp
 
-MCP server for [Redirect Ninja](https://redirectninja.com): lets AI assistants (Claude, Cursor, …) see and manage your domain redirects through the public API (`api.redirectninja.com/v1`).
+MCP server for [Redirect Ninja](https://redirectninja.com): lets AI assistants (Claude, ChatGPT, Cursor, …) see and manage your domain redirects through the public API (`api.redirectninja.com/v1`).
 
 ## Use it
+
+### Hosted: no install, log in instead of an API key
+
+Add `https://mcp.redirectninja.com/mcp` as a custom connector in your AI app, then log in to Redirect Ninja and choose the organization and the permission (read, or read and write).
+
+- **claude.ai** (and the Claude desktop and phone apps): Settings → Connectors → Add custom connector → paste the URL → Connect.
+- **Claude Code:** `claude mcp add --transport http redirectninja https://mcp.redirectninja.com/mcp`, then `/mcp` to log in.
+- **Other apps** that support remote MCP servers with OAuth: add the URL the same way.
+
+You can see and disconnect connected apps in the dashboard under API keys. Running and deploying the hosted server: [docs/hosting.md](docs/hosting.md).
+
+### Local, with an API key
 
 Create an API key at https://account.redirectninja.com/api-keys, then add the server to your AI app.
 
@@ -31,10 +43,6 @@ Claude Desktop, Cursor and others (`mcpServers` in the app's config file):
 | `REDIRECTNINJA_API_KEY` | Required. A read-only key is enough to look around. |
 | `REDIRECTNINJA_API_URL` | Optional. Defaults to `https://api.redirectninja.com/v1`. |
 
-### Hosted (no install, log in instead of an API key)
-
-Coming at `https://mcp.redirectninja.com/mcp`: add it as a custom connector in claude.ai, ChatGPT or any app that supports remote MCP servers, then log in to Redirect Ninja and choose the organization and permission. Running and deploying it: [docs/hosting.md](docs/hosting.md).
-
 ## Tools
 
 | Tool | API |
@@ -59,7 +67,7 @@ REDIRECTNINJA_API_KEY=rn_live_… node scripts/smoke.mjs list_redirects '{"limit
 npm run types:fetch    # refresh openapi.json and src/generated/api.ts from production
 ```
 
-The server is a thin client of the public API: checks, limits and the audit log live in the Redirect Ninja API. `src/server.ts` doesn't depend on the transport, so the hosted Streamable HTTP mode (with OAuth) can be added next to `src/stdio.ts`. Write only to stderr in stdio mode: stdout is the MCP channel.
+The server is a thin client of the public API: checks, limits and the audit log live in the Redirect Ninja API. `src/server.ts` doesn't depend on the transport: `src/stdio.ts` runs it locally, and `src/http.ts` (on Lambda through `src/lambda.ts`) runs the hosted Streamable HTTP mode with OAuth. Write only to stderr in stdio mode: stdout is the MCP channel.
 
 ## Release
 
