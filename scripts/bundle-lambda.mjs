@@ -8,7 +8,7 @@ await build({
     outfile: "dist-lambda/index.mjs",
     bundle: true,
     platform: "node",
-    target: "node22",
+    target: "node24",
     format: "esm",
     minify: true,
     sourcemap: true,
