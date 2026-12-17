@@ -1,5 +1,7 @@
 # @redirectninja/mcp
 
+[![mcptry](https://mcptry.com/badge/com.redirectninja/mcp)](https://mcptry.com/servers/com.redirectninja/mcp)
+
 MCP server for [Redirect Ninja](https://redirectninja.com): lets AI assistants (Claude, ChatGPT, Cursor, …) see and manage your domain redirects through the public API (`api.redirectninja.com/v1`).
 
 ## Use it
