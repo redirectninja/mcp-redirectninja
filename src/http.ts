@@ -44,6 +44,25 @@ function withCors(response: Response): Response {
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
+/**
+ * A request without a token may only list the tools: names, descriptions and input fields, all public
+ * on /developers anyway. Directory checkers use this to show what the server does. Everything else,
+ * initialize included, still gets the 401, so AI apps (which always start with initialize) log in as before.
+ * Only a single tools/list message counts, not a batch; the body is read from a copy, capped in size.
+ */
+async function isToolList(request: Request): Promise<boolean> {
+    if (request.method !== "POST") return false;
+    const text = await request.clone().text();
+    if (text.length > 4096) return false;
+    try {
+        const message = JSON.parse(text) as unknown;
+        return typeof message === "object" && message !== null && !Array.isArray(message)
+            && (message as { method?: unknown }).method === "tools/list";
+    } catch {
+        return false;
+    }
+}
+
 export function createHttpHandler(options: HttpOptions): HttpHandler {
     const resource = new URL(options.resourceUrl);
     const issuer = options.issuer.replace(/\/$/, "");
@@ -100,7 +119,10 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
 
         const header = request.headers.get("authorization") ?? "";
         const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-        if (!token) return withCors(unauthorized());
+        if (!token) {
+            // Stateless, so the SDK doesn't require initialize first: tools/list works on its own.
+            return (await isToolList(request)) ? serve(request, undefined) : withCors(unauthorized());
+        }
         if (!(await verify(token))) {
             return withCors(unauthorized("invalid_token", "The access token is invalid or expired."));
         }
@@ -110,6 +132,10 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
             return withCors(json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null }, 405, { Allow: "POST" }));
         }
 
+        return serve(request, token);
+    };
+
+    async function serve(request: Request, token: string | undefined): Promise<Response> {
         const server = createServer({ getToken: () => token, baseUrl: options.apiBaseUrl, fetch: options.fetch });
         const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
         await server.connect(transport);
@@ -118,7 +144,7 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
         } finally {
             await server.close();
         }
-    };
+    }
 }
 
 /** Reads the settings from the environment, failing loudly when one is missing. */

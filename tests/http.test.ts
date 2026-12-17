@@ -48,6 +48,29 @@ describe("hosted mode (Streamable HTTP + OAuth)", () => {
         expect(res.headers.get("access-control-expose-headers")).toContain("WWW-Authenticate");
     });
 
+    it("lists the tools without a token, so directories can show what the server does", async () => {
+        const res = await handle(rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+        expect(res.status).toBe(200);
+        const tools = (await res.json()).result.tools.map((t: { name: string }) => t.name);
+        expect(tools).toContain("create_redirect");
+    });
+
+    it.each([
+        ["initialize", { jsonrpc: "2.0", id: 1, method: "initialize", params: {} }],
+        ["a tool call", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_redirects", arguments: {} } }],
+        ["a batch that hides a tool call behind tools/list", [
+            { jsonrpc: "2.0", id: 1, method: "tools/list" },
+            { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_redirects", arguments: {} } },
+        ]],
+        ["a body that isn't JSON", "tools/list"],
+    ])("still answers 401 without a token for %s", async (_name, body) => {
+        const calls = api.calls.length;
+        const res = await handle(rpc(body));
+        expect(res.status).toBe(401);
+        expect(res.headers.get("www-authenticate")).toContain("resource_metadata=");
+        expect(api.calls.length).toBe(calls);
+    });
+
     it.each([
         ["expired", () => token(undefined, "-1m")],
         ["meant for another server", () => token("https://other.example.com/mcp")],
