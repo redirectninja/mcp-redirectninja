@@ -113,6 +113,9 @@ refused; never the token): `aws logs tail /aws/lambda/<function name> --region <
 curl https://mcp.redirectninja.com/.well-known/oauth-protected-resource/mcp
 curl https://auth.redirectninja.com/.well-known/oauth-authorization-server
 curl -i -X POST https://mcp.redirectninja.com/mcp   # 401 with WWW-Authenticate
+# The one thing allowed without a token: the tool list (for directories). 200 with the tools.
+curl -s -X POST https://mcp.redirectninja.com/mcp -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
 Then add `https://mcp.redirectninja.com/mcp` as a custom connector in claude.ai and connect.
