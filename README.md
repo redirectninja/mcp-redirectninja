@@ -1,6 +1,6 @@
 # @redirectninja/mcp
 
-[![mcptry](https://mcptry.com/badge/com.redirectninja/mcp)](https://mcptry.com/servers/com.redirectninja/mcp)
+[![mcptry](https://mcptry.com/badge/com.redirectninja/mcp)](https://mcptry.com/servers/com.redirectninja/mcp) [![Serverdex report card](https://serverdex.io/server/com-redirectninja-mcp/report-badge.svg)](https://serverdex.io/server/com-redirectninja-mcp?utm_source=report-badge)
 
 MCP server for [Redirect Ninja](https://redirectninja.com): lets AI assistants (Claude, ChatGPT, Cursor, …) see and manage your domain redirects through the public API (`api.redirectninja.com/v1`).
 
