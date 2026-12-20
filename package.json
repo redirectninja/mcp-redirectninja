@@ -2,7 +2,7 @@
   "name": "@redirectninja/mcp",
   "mcpName": "com.redirectninja/mcp",
   "version": "0.1.4",
-  "description": "MCP server for Redirect Ninja: let AI assistants create and manage your domain redirects.",
+  "description": "MCP server for Redirect Ninja: let AI assistants create and manage your domain redirects. Hosted version: no install, no API key, just sign in.",
   "type": "module",
   "bin": {
     "redirectninja-mcp": "dist/stdio.js"
