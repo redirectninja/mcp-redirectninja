@@ -3,7 +3,7 @@
   "name": "com.redirectninja/mcp",
   "title": "Redirect Ninja",
   "description": "Manage domain and URL redirects with HTTPS. Hosted server: no install, no API key, just sign in.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "websiteUrl": "https://redirectninja.com/developers",
   "icons": [
     {
@@ -29,7 +29,7 @@
     {
       "registryType": "npm",
       "identifier": "@redirectninja/mcp",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "transport": {
         "type": "stdio"
       },
