@@ -8,13 +8,15 @@ MCP server for [Redirect Ninja](https://redirectninja.com): lets AI assistants (
 
 ### Hosted: no install, log in instead of an API key
 
-Add `https://mcp.redirectninja.com/mcp` as a custom connector in your AI app, then log in to Redirect Ninja and choose the organization and the permission (read, or read and write).
+The easiest way in: nothing to install and no API key to copy. Add `https://mcp.redirectninja.com/mcp` as a custom connector in your AI app, then log in to your Redirect Ninja account and choose the organization and the permission (read, or read and write). The hosted server is run by Redirect Ninja itself, so the npm package's age and number of maintainers don't apply to it.
 
 - **claude.ai** (and the Claude desktop and phone apps): Settings → Connectors → Add custom connector → paste the URL → Connect.
 - **Claude Code:** `claude mcp add --transport http redirectninja https://mcp.redirectninja.com/mcp`, then `/mcp` to log in.
 - **Other apps** that support remote MCP servers with OAuth: add the URL the same way.
 
 You can see and disconnect connected apps in the dashboard under API keys. Running and deploying the hosted server: [docs/hosting.md](docs/hosting.md).
+
+Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ### Local, with an API key
 
