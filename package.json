@@ -24,6 +24,7 @@
     "inspect": "npm run build && npx -y @modelcontextprotocol/inspector node dist/stdio.js",
     "version": "node scripts/sync-server-json.mjs && git add server.json",
     "bundle:lambda": "node scripts/bundle-lambda.mjs",
+    "deploy:lambda": "bash scripts/deploy-lambda.sh",
     "serve": "npm run build && node dist/serve.js"
   },
   "keywords": [
