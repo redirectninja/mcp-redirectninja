@@ -9,6 +9,8 @@
 #
 # Environment: AWS_REGION (default eu-west-1), STACK (default redirectninja-mcp),
 # SKIP_GIT_CHECK=1 to deploy something other than an up-to-date, clean main.
+# Keep it to bash 3.2 (macOS's /bin/bash) and ASCII: 3.2 reads a byte such as the first of
+# "…" right after $NAME as part of the name.
 set -euo pipefail
 
 REGION="${AWS_REGION:-eu-west-1}"
@@ -30,7 +32,7 @@ param() {
         --query "Stacks[0].Parameters[?ParameterKey=='$1'].ParameterValue | [0]" --output text
 }
 
-echo "Reading the live settings of $STACK in $REGION…"
+echo "Reading the live settings of ${STACK} in ${REGION}..."
 CERT_ARN="$(param CertificateArn)"
 DOMAIN="$(param DomainName)"
 ISSUER="$(param OAuthIssuer)"
@@ -52,7 +54,7 @@ if [[ "$KEY" != "$DEPLOYED_KEY" ]]; then
     echo "Note: the identity service's key differs from the deployed one; this deploy switches to it."
 fi
 
-echo "Bundling $(node -p "require('./package.json').version")…"
+echo "Bundling $(node -p "require('./package.json').version")..."
 npm run -s bundle:lambda
 
 # The inner quotes matter: SAM splits values at spaces, and the key has some.
