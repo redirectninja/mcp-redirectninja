@@ -82,8 +82,8 @@ The server is a thin client of the public API: checks, limits and the audit log 
 npm version patch               # bumps package.json and server.json, signed commit + tag
 git push && git push origin v$(node -p "require('./package.json').version")
 npm publish                     # runs typecheck, tests and build first
-mcp-publisher login dns --domain redirectninja.com --private-key "$(…)"   # see below
-mcp-publisher publish           # lists server.json in the MCP Registry
+npm run registry:publish        # logs in to the MCP Registry and lists server.json
+npm run deploy:lambda           # the hosted server (docs/hosting.md)
 ```
 
-The registry name `com.redirectninja/mcp` (`mcpName` in package.json, `name` in server.json) is proved by a TXT record on the apex of redirectninja.com: `v=MCPv1; k=ed25519; p=<public key>`. Keep the private key out of the repo.
+The registry name `com.redirectninja/mcp` (`mcpName` in package.json, `name` in server.json) is proved by a TXT record on the apex of redirectninja.com: `v=MCPv1; k=ed25519; p=<public key>`. Keep the private key out of the repo: `registry:publish` reads it from `~/.config/redirectninja-mcp-registry.pem` (or `MCP_REGISTRY_KEY`).
