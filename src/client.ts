@@ -16,6 +16,11 @@ export type RedirectInput = Pick<components["schemas"]["RedirectInput"], "source
     & Partial<Omit<components["schemas"]["RedirectInput"], "sources" | "destinations">>;
 export type RedirectPatch = components["schemas"]["RedirectPatch"];
 export type ApiErrorBody = components["schemas"]["Error"]["error"];
+export type Simulation = components["schemas"]["Simulation"];
+/** Every field optional: openapi-typescript makes the ones with a default required. */
+export type SimulatedVisit = Partial<components["schemas"]["SimulatedVisit"]>;
+export type SimulateNewInput = RedirectInput & { visit?: SimulatedVisit };
+export type SimulateInput = RedirectPatch & { visit?: SimulatedVisit };
 
 export const DEFAULT_BASE_URL = "https://api.redirectninja.com/v1";
 
@@ -108,6 +113,16 @@ export class RedirectNinjaClient {
 
     checkRedirect(id: string): Promise<RedirectWithSetup> {
         return this.request("POST", `/redirects/${encodeURIComponent(id)}/check`);
+    }
+
+    /** Where a visitor would go with destinations not saved yet, before the redirect exists. Saves nothing. */
+    simulateNew(input: SimulateNewInput): Promise<Simulation> {
+        return this.request("POST", "/redirects/simulate", { body: input });
+    }
+
+    /** Where a visitor would go: the redirect as saved, or as a PATCH with these fields would leave it. Saves nothing. */
+    simulateRedirect(id: string, input: SimulateInput): Promise<Simulation> {
+        return this.request("POST", `/redirects/${encodeURIComponent(id)}/simulate`, { body: input });
     }
 
     async request<T>(method: string, path: string, opts: { query?: Query; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {

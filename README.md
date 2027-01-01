@@ -55,10 +55,13 @@ Claude Desktop, Cursor and others (`mcpServers` in the app's config file):
 | `list_redirects` | `GET /redirects` |
 | `get_redirect` | `GET /redirects/{id}` |
 | `get_dns_setup` | `GET /redirects/{id}/setup` |
-| `create_redirect` | `POST /redirects` (with `dry_run`, `Idempotency-Key`) |
-| `update_redirect` | `PATCH /redirects/{id}` |
+| `create_redirect` | `POST /redirects` (with `dry_run`, `Idempotency-Key`); one `destination`, or `destinations` with rules |
+| `update_redirect` | `PATCH /redirects/{id}`; refuses to remove rules without `confirm_remove_rules: true` |
+| `simulate_visit` | `POST /redirects/{id}/simulate`, or `POST /redirects/simulate` before the redirect exists |
 | `delete_redirect` | `DELETE /redirects/{id}`, only with `confirm: true` |
 | `check_redirect` | `POST /redirects/{id}/check` |
+
+Destination rules send visitors to different places by country, language, device, operating system, browser, date, weekday, time, a traffic split, query, path, referrer or bots. Assistants send them as structured conditions and try them with `simulate_visit` before saving. They are included from the Ninja Adept plan (`get_organization` shows `features.destination_rules`).
 
 ## Develop
 

@@ -33,7 +33,7 @@ export async function connect(opts: { token?: string; fetch: typeof fetch }) {
 export const sampleRedirect: Redirect = {
     id: "r1",
     sources: [{ id: "s1", url: "old.com", hostname: "old.com", dns_status: "verified", certificate_status: "valid", live: true }],
-    destinations: [{ url: "https://new.com", rule: null }],
+    destinations: [{ url: "https://new.com", rule: null, conditions: null }],
     status_code: 301,
     path_forwarding: true,
     query_forwarding: true,

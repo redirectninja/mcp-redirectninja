@@ -1,15 +1,19 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { RedirectNinjaClient, RedirectPatch } from "../client.js";
+import type { Redirect, RedirectNinjaClient, RedirectPatch } from "../client.js";
 import { run } from "./result.js";
+import { errorResult } from "../errors.js";
+import { destinations, DestinationInput, ruleCount, toApiDestinations } from "./rules.js";
 
 const redirectId = z.string().min(1).describe("The redirect's id, from list_redirects or create_redirect.");
 
-/** The settings create and update share. Destination rules aren't offered until the API supports them. */
+/** The settings create and update share. */
 const settings = {
     destination: z.string().min(1).describe(
-        "Where visitors are sent, e.g. https://new.com or https://new.com/shop. May use {name} variables defined in the sources' paths."),
+        "Where every visitor is sent, e.g. https://new.com or https://new.com/shop. May use {name} variables defined in the sources' paths. " +
+        "For different destinations by country, device, time and so on, send destinations instead."),
+    destinations,
     status_code: z.union([z.literal(301), z.literal(302), z.literal(307), z.literal(308)]).describe(
         "301 for a permanent move (best for SEO, the default), 302 for a temporary one. 307/308 keep the request method."),
     path_forwarding: z.boolean().describe(
@@ -23,9 +27,20 @@ const sources = z.array(z.string().min(1)).min(1).max(100).describe(
     "Domains or URLs to redirect: old.com, old.com/shop, old.com/blog/* or old.com/blog/{post}. " +
     "Include both old.com and www.old.com to catch both; www counts with its root toward the plan's limit.");
 
-function toApi(args: { destination?: string } & Omit<RedirectPatch, "destinations">): RedirectPatch {
-    const { destination, ...rest } = args;
+type Changes = { destination?: string; destinations?: DestinationInput[] } & Omit<RedirectPatch, "destinations">;
+
+function toApi(args: Changes): RedirectPatch {
+    const { destination, destinations, ...rest } = args;
+    if (destinations !== undefined) return { ...rest, destinations: toApiDestinations(destinations) };
     return destination === undefined ? rest : { ...rest, destinations: [{ url: destination }] };
+}
+
+/** The saved rules, one line each, for the user to see before they are removed. */
+function describeRules(redirect: Redirect): string {
+    return redirect.destinations
+        .map((d, i) => d.rule ? `- destinations[${i}] → ${d.url}: ${d.rule}` : null)
+        .filter(Boolean)
+        .join("\n");
 }
 
 function refuse(text: string): CallToolResult {
@@ -36,16 +51,19 @@ export function registerWriteTools(server: McpServer, client: RedirectNinjaClien
     server.registerTool("create_redirect", {
         title: "Create redirect",
         description:
-            "Creates a redirect from one or more sources to a destination. First call it with dry_run: true: that checks everything " +
+            "Creates a redirect from one or more sources to a destination, or to several destinations chosen by rules (destinations). " +
+            "First call it with dry_run: true: that checks everything " +
             "(valid sources, sources already used by another redirect, the plan's domain limit) and saves nothing. " +
             "Tell the user what will be created, then call again without dry_run. " +
             "The answer includes setup: the DNS record(s) the user must add at their DNS provider before the redirect works. " +
             "Show those to the user in plain steps for their provider. " +
             "A saved change takes up to about a minute to reach the redirect servers; until then the old behaviour is served, " +
-            "even if live is already true. Wait a minute before testing the URL.",
+            "even if live is already true. Wait a minute before testing the URL. " +
+            "With rules, try them first with simulate_visit and tell the user in plain words who goes where.",
         inputSchema: {
             sources,
-            destination: settings.destination,
+            destination: settings.destination.optional(),
+            destinations: settings.destinations.optional(),
             status_code: settings.status_code.optional(),
             path_forwarding: settings.path_forwarding.optional(),
             query_forwarding: settings.query_forwarding.optional(),
@@ -54,19 +72,25 @@ export function registerWriteTools(server: McpServer, client: RedirectNinjaClien
             dry_run: z.boolean().optional().describe("Only check; save nothing."),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    }, ({ dry_run, sources, destination, ...rest }) => run(async () => {
-        const answer = await client.createRedirect(
-            { sources, destinations: [{ url: destination }], ...rest },
-            { dryRun: dry_run },
-        );
-        return answer as unknown as Record<string, unknown>;
-    }));
+    }, async ({ dry_run, sources, destination, destinations, ...rest }) => {
+        if ((destination === undefined) === (destinations === undefined)) {
+            return refuse("Send either destination (one place for every visitor) or destinations (several, chosen by rules), not both and not neither.");
+        }
+        return run(async () => {
+            const list = destinations ? toApiDestinations(destinations) : [{ url: destination as string }];
+            const answer = await client.createRedirect({ sources, destinations: list, ...rest }, { dryRun: dry_run });
+            return answer as unknown as Record<string, unknown>;
+        });
+    });
 
     server.registerTool("update_redirect", {
         title: "Change redirect",
         description:
             "Changes a redirect's settings. Send only what changes; the rest keeps its value. " +
             "sources replaces the whole list: to add or remove one, get the redirect first and send the full new list. " +
+            "destination or destinations also replace the whole list, rules included: to change one rule, get the redirect first and send " +
+            "every destination back with the change. If fewer rules would remain, the change is refused until the user has agreed and you " +
+            "send confirm_remove_rules: true. Try changed rules with simulate_visit (with id and destinations) before saving. " +
             "New sources need DNS set up: the answer's setup says which records to add. " +
             "A saved change takes up to about a minute to reach the redirect servers; until then the old behaviour is served, " +
             "even if live is already true. Wait a minute before testing the URL.",
@@ -74,16 +98,39 @@ export function registerWriteTools(server: McpServer, client: RedirectNinjaClien
             id: redirectId,
             sources: sources.optional(),
             destination: settings.destination.optional(),
+            destinations: settings.destinations.optional(),
             status_code: settings.status_code.optional(),
             path_forwarding: settings.path_forwarding.optional(),
             query_forwarding: settings.query_forwarding.optional(),
             tracking: settings.tracking.optional(),
             note: settings.note.optional().describe("A note for the user's own reference. Send an empty string to clear it."),
+            confirm_remove_rules: z.boolean().optional().describe(
+                "true only after the user has agreed that rules will be removed (the refusal lists them)."),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, async ({ id, ...changes }) => {
+    }, async ({ id, confirm_remove_rules, ...changes }) => {
+        if (changes.destination !== undefined && changes.destinations !== undefined) {
+            return refuse("Send either destination or destinations, not both.");
+        }
         const patch = toApi(changes);
         if (Object.keys(patch).length === 0) return refuse("Nothing to change: send at least one setting besides id.");
+        // Enforced here: a plain destination, or a list with fewer rules, silently erases the user's rules.
+        if (patch.destinations && confirm_remove_rules !== true) {
+            let current: Redirect;
+            try {
+                current = await client.getRedirect(id);
+            } catch (err) {
+                return errorResult(err);
+            }
+            const saved = ruleCount(current.destinations);
+            const left = ruleCount(patch.destinations);
+            if (left < saved) {
+                return refuse(
+                    `Not saved: this change would leave ${left} of the redirect's ${saved} rules. ` +
+                    "Tell the user which rules would go, and call again with confirm_remove_rules: true only if they agree. Current rules:\n" +
+                    describeRules(current));
+            }
+        }
         return run(async () => (await client.updateRedirect(id, patch)) as unknown as Record<string, unknown>);
     });
 
