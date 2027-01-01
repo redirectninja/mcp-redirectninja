@@ -10,7 +10,8 @@ export function registerReadTools(server: McpServer, client: RedirectNinjaClient
         title: "Get organization",
         description:
             "The Redirect Ninja organization the assistant is connected to (by API key or login): its plan, how many domains (hostnames) it uses and may use, " +
-            "and what the connection may do. Call it first to check the connection works, and before creating redirects to see whether the plan has room.",
+            "whether the plan includes destination rules (features.destination_rules, from Ninja Adept), and what the connection may do. " +
+            "Call it first to check the connection works, and before creating redirects to see whether the plan has room.",
         inputSchema: {},
         annotations: { readOnlyHint: true, openWorldHint: false },
     }, () => run(async () => {
@@ -21,7 +22,8 @@ export function registerReadTools(server: McpServer, client: RedirectNinjaClient
     server.registerTool("list_redirects", {
         title: "List redirects",
         description:
-            "The organization's redirects, oldest first. Each has its sources (the domains or URLs that redirect), its destination, " +
+            "The organization's redirects, oldest first. Each has its sources (the domains or URLs that redirect), its destinations " +
+            "(in order; each but the last may have a rule, as conditions and as the CEL rule they compile to; a visit goes to the first whose rule is true), " +
             "and whether it is live (every source has DNS verified and HTTPS working; see each source for which ones work). Filter by hostname to find the redirect a domain belongs to. " +
             "If has_more is true, call again with next_cursor as cursor to get the next page; only fetch more pages when needed.",
         inputSchema: {
@@ -39,6 +41,8 @@ export function registerReadTools(server: McpServer, client: RedirectNinjaClient
         title: "Get redirect",
         description:
             "One redirect with its settings and, for each source, the DNS status, the HTTPS certificate status and whether it is live. " +
+            "Its destinations are in order: a visit goes to the first whose rule is true, and the last catches everyone else. " +
+            "Explain rules to the user in plain words (\"visitors from Denmark on a phone go to …\"), from conditions when present. " +
             "Use this to see whether a redirect works yet; it doesn't run a new DNS check. " +
             "The top-level live is true only when every source is live: one source still waiting for DNS or its certificate " +
             "makes it false while the other sources keep working. Report each source's live, not just the top-level one.",

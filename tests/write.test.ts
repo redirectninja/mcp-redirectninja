@@ -67,12 +67,12 @@ describe("create_redirect", () => {
 
 describe("update_redirect", () => {
     it("sends only what changes, as a PATCH", async () => {
-        const { fetch, calls } = fakeFetch(() => ({ status: 200, body: created }));
+        const { fetch, calls } = fakeFetch(c => ({ status: 200, body: c.method === "GET" ? sampleRedirect : created }));
         const client = await connect({ token: "k", fetch });
         await client.callTool({ name: "update_redirect", arguments: { id: "r1", destination: "https://newer.com", note: "" } });
-        expect(calls[0].method).toBe("PATCH");
-        expect(calls[0].url.pathname).toBe("/v1/redirects/r1");
-        expect(calls[0].body).toEqual({ destinations: [{ url: "https://newer.com" }], note: "" });
+        const patch = calls.find(c => c.method === "PATCH")!;
+        expect(patch.url.pathname).toBe("/v1/redirects/r1");
+        expect(patch.body).toEqual({ destinations: [{ url: "https://newer.com" }], note: "" });
     });
 
     it("refuses an update with nothing to change, without calling the API", async () => {

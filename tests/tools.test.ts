@@ -12,7 +12,7 @@ describe("tools", () => {
         const readOnly = Object.fromEntries(tools.map(t => [t.name, t.annotations?.readOnlyHint]));
         expect(readOnly).toEqual({
             get_organization: true, list_redirects: true, get_redirect: true, get_dns_setup: true, check_redirect: true,
-            create_redirect: false, update_redirect: false, delete_redirect: false,
+            create_redirect: false, update_redirect: false, delete_redirect: false, simulate_visit: true,
         });
         expect(tools.find(t => t.name === "delete_redirect")?.annotations?.destructiveHint).toBe(true);
     });

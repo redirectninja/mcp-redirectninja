@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * The organization, its plan, and this key
-         * @description Use first to check the key works, and to see how many hostnames the plan allows before creating redirects.
+         * @description Use first to check the key works, to see how many hostnames the plan allows before creating redirects, and whether the plan includes destination rules (`features`).
          */
         get: operations["getOrganization"];
         put?: never;
@@ -42,6 +42,26 @@ export interface paths {
          * @description Run with `dry_run=true` first: it checks everything (valid sources, sources already in use, the plan's hostname limit) and saves nothing. Then create it and show the user the DNS records in `setup`. Needs `redirects:write`.
          */
         post: operations["createRedirect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/redirects/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try rules before creating
+         * @description Where a visitor would go with the destinations sent, before the redirect exists: the same rule engine that runs on real visits. The body is a create body (sources and destinations, checked the same way) plus `visit`. Use it to check destination rules do what the user asked before creating the redirect. Nothing is saved. Needs `redirects:read`.
+         */
+        post: operations["simulateNewRedirect"];
         delete?: never;
         options?: never;
         head?: never;
@@ -125,6 +145,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/redirects/{id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The redirect's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a visit
+         * @description Where a visitor would go: the same rule engine that runs on real visits, on a visit described in `visit`. Without other fields, the redirect as saved; with `destinations` (or any field a PATCH takes), the redirect as that PATCH would leave it, checked the same way, so a change can be tried before it is made. Nothing is saved. Leave `visit.split` out to try every split (0–99): a rule such as `split < 40` then shows how visitors divide. Needs `redirects:read`.
+         */
+        post: operations["simulateRedirect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -150,8 +193,111 @@ export interface components {
         Destination: {
             /** @description Where visitors are sent. May use `{name}` variables defined in the sources' paths. */
             url: string;
-            /** @description The rule that chooses this destination; null for the fallback. Destination rules are coming: until then a redirect has one destination and its rule is null. A redirect can then have several destinations; never assume only one. */
+            /** @description The rule that chooses this destination, a CEL expression such as `country in ['DK', 'SE']`, `os == 'ios'`, `language == 'de'`, `now < timestamp('2027-02-01T00:00:00Z')`, `query.utm_source == 'newsletter'`, `path.matches('^/blog/')` or `split < 50` (a sticky 50/50 split); null for the fallback. A visit goes to the first destination whose rule is true. Variables: country, language, languages, device (mobile, tablet, desktop, bot), os (ios, android, windows, macos, linux, chromeos), browser, now, path, query, referrer, host, split (0–99), isBot. The last destination must have no rule. Destination rules are included from Ninja Adept (`plan_required` otherwise). Several destinations: never assume only one. When the rule was built from `conditions`, this is what they compile to; rules typed as CEL are at most 500 characters. */
             rule: string | null;
+            /** @description The same rule as groups of typed conditions, when it was built from them (the dashboard's editor does); null for a rule written as CEL and for the fallback. Prefer sending conditions over writing CEL. */
+            conditions: components["schemas"]["RuleConditions"] | null;
+        };
+        /** @description A destination rule as groups of conditions. `match` says whether all, any or none of the items must be true. Items are conditions or groups; a group holds conditions only (one level). At most 20 conditions. Example, Denmark in the first ten days of October or December every year: `{"version":1,"timezone":"Europe/Copenhagen","match":"all","items":[{"field":"country","op":"in","value":["DK"]},{"match":"any","items":[{"field":"date","op":"yearly","value":{"from":"10-01","to":"10-10"}},{"field":"date","op":"yearly","value":{"from":"12-01","to":"12-10"}}]}]}`. */
+        RuleConditions: {
+            /** @enum {integer} */
+            version: 1;
+            /** @description IANA time zone the dates, weekdays and times are in, e.g. Europe/Copenhagen. */
+            timezone: string;
+            /** @enum {string} */
+            match: "all" | "any" | "none";
+            items: (components["schemas"]["RuleCondition"] | components["schemas"]["RuleGroup"])[];
+        };
+        RuleGroup: {
+            /** @description Kept as sent; given one when left out. */
+            id?: string;
+            /** @enum {string} */
+            match: "all" | "any" | "none";
+            items: components["schemas"]["RuleCondition"][];
+        };
+        /** @description One condition. Fields, operators and values: country in/notIn ["DK", …] (ISO codes, capitals); language in/notIn ["da", …]; device in/notIn [mobile, tablet, desktop]; os in/notIn [ios, android, windows, macos, linux, chromeos]; browser in/notIn [chrome, safari, firefox, edge, opera, samsung]; date before/from "2027-10-01T09:00" (local time); date between {from, to} local date-times, end excluded; date yearly {from: "MM-DD", to: "MM-DD"} every year, both days included, may wrap over New Year; weekday in [mon, tue, wed, thu, fri, sat, sun]; time between {from: "HH:mm", to: "HH:mm"}, end excluded, may wrap over midnight; split below 1–99 (that percent of visitors, the same visitor always in the same part); query has {name}; query equals {name, value}; path startsWith "/shop"; path matches a regular expression (RE2, at most 256 characters); referrer endsWith "facebook.com" (the site or its subdomains); bot is true/false. */
+        RuleCondition: {
+            /** @description Kept as sent; given one when left out. */
+            id?: string;
+            /** @enum {string} */
+            field: "country" | "language" | "device" | "os" | "browser" | "date" | "weekday" | "time" | "split" | "query" | "path" | "referrer" | "bot";
+            /**
+             * @description Which operators each field takes: country: in, notIn; language: in, notIn; device: in, notIn; os: in, notIn; date: before, from, between, yearly; browser: in, notIn; weekday: in; time: between; split: below; query: has, equals; path: startsWith, matches; referrer: endsWith; bot: is.
+             * @enum {string}
+             */
+            op: "in" | "notIn" | "before" | "from" | "between" | "yearly" | "below" | "has" | "equals" | "startsWith" | "matches" | "endsWith" | "is";
+            /** @description Shape depends on field and op; see the description. */
+            value: unknown;
+        };
+        /** @description The visitor to try. Everything is optional; left out means unknown (or none), as for a real visit where it can't be told. */
+        SimulatedVisit: {
+            /** @description ISO 3166-1 alpha-2, e.g. `DK`. */
+            country?: string;
+            /** @description The browser's preferred languages, most preferred first, e.g. `["da", "en"]`. */
+            languages?: string[];
+            /**
+             * @default unknown
+             * @enum {string}
+             */
+            device: "mobile" | "tablet" | "desktop" | "bot" | "unknown";
+            /**
+             * @default unknown
+             * @enum {string}
+             */
+            os: "ios" | "android" | "windows" | "macos" | "linux" | "chromeos" | "unknown";
+            /**
+             * @default unknown
+             * @enum {string}
+             */
+            browser: "chrome" | "safari" | "firefox" | "edge" | "opera" | "samsung" | "unknown";
+            /**
+             * Format: date-time
+             * @description When the visit happens, with an offset: `2027-03-01T09:00:00Z` or `2027-03-01T10:00:00+01:00`. Default now.
+             */
+            time?: string;
+            /**
+             * @description The path visited, e.g. `/blog/hello`.
+             * @default /
+             */
+            path: string;
+            /** @description The query visited, e.g. `{"utm_source": "newsletter"}`. */
+            query?: {
+                [key: string]: string;
+            };
+            /** @description The site the visitor came from, a hostname or URL. */
+            referrer?: string;
+            /** @description The hostname visited; one of the redirect's sources. Default the first. */
+            host?: string;
+            /**
+             * @description A search engine or other crawler.
+             * @default false
+             */
+            bot: boolean;
+            /** @description The visitor's side in a traffic split. Leave out to try all 100 and see how visitors divide. */
+            split?: number;
+        };
+        Simulation: {
+            /** @description The visit as the rules saw it, defaults filled in. */
+            visit: Record<string, never>;
+            /** @description Where this visitor goes; null when visitors like this divide by split (see outcomes). */
+            destination: {
+                index: number;
+                url: string;
+            } | null;
+            /** @description Each destination visitors like this go to, with the share of splits that go there (100 when they all go to one). */
+            outcomes: {
+                index: number | null;
+                /** @description The destination as saved, before path and query forwarding. */
+                url: string | null;
+                percent: number;
+            }[];
+            /** @description Rules that failed while running; they count as false, so the visit falls through. */
+            rule_errors: {
+                index: number;
+                message: string;
+            }[];
+            /** @description The answer in a sentence, to show the user. */
+            message: string;
         };
         Redirect: {
             id: string;
@@ -176,9 +322,13 @@ export interface components {
         RedirectInput: {
             /** @description Each a domain, optionally with a path. Add both `old.com` and `www.old.com` to catch both; www counts with its root toward the plan's hostname limit. */
             sources: string[];
+            /** @description In order; a visit goes to the first destination whose rule is true, and the last has no rule (the fallback). One destination without a rule for a plain redirect. */
             destinations: {
                 url: string;
+                /** @description See Destination.rule. Ignored when conditions are sent. */
                 rule?: string | null;
+                /** @description The rule as conditions (see RuleConditions); replaces rule with what they compile to. */
+                conditions?: components["schemas"]["RuleConditions"] | null;
             }[];
             /**
              * @description 301 for a permanent move (best for SEO), 302 for temporary.
@@ -197,9 +347,13 @@ export interface components {
         /** @description Any fields of RedirectInput; the ones left out keep their values. */
         RedirectPatch: {
             sources?: string[];
+            /** @description In order; a visit goes to the first destination whose rule is true, and the last has no rule (the fallback). One destination without a rule for a plain redirect. */
             destinations?: {
                 url: string;
+                /** @description See Destination.rule. Ignored when conditions are sent. */
                 rule?: string | null;
+                /** @description The rule as conditions (see RuleConditions); replaces rule with what they compile to. */
+                conditions?: components["schemas"]["RuleConditions"] | null;
             }[];
             /** @enum {integer} */
             status_code?: 301 | 302 | 307 | 308;
@@ -226,7 +380,7 @@ export interface components {
                 type?: string;
                 value?: string;
             }[];
-            /** @description Why DNS doesn't verify yet, when known: e.g. a CNAME to another service that has to be removed. */
+            /** @description Why DNS didn't verify at the last check, and what to do, for people: e.g. a CNAME to another service that has to be removed. When another Redirect Ninja account has added the domain too, it names the TXT record that proves the domain is yours; add it as well as the record in `records`. Null once verified or before the first check. */
             problem: string | null;
             sources: string[];
         };
@@ -258,6 +412,11 @@ export interface components {
                 /** @description null: no limit. */
                 limit?: number | null;
             };
+            /** @description What the plan includes. New features may be added. */
+            features?: {
+                /** @description Destinations chosen by rules (country, device, time, split…). Included from Ninja Adept; without it, saving rules fails with `plan_required`. */
+                destination_rules?: boolean;
+            };
             api_key?: {
                 name?: string;
                 prefix?: string;
@@ -277,7 +436,7 @@ export interface components {
                  * @description Stable; act on this. New codes may be added, so handle ones you don't know by `status`.
                  * @enum {string}
                  */
-                code: "validation_failed" | "invalid_json" | "invalid_limit" | "invalid_cursor" | "invalid_idempotency_key" | "bad_request" | "missing_api_key" | "invalid_api_key" | "api_access_disabled" | "missing_scope" | "hostname_limit" | "forbidden" | "not_found" | "source_exists" | "rules_required" | "request_in_progress" | "body_too_large" | "rules_not_available" | "idempotency_key_reused" | "rate_limited" | "internal_error";
+                code: "validation_failed" | "invalid_json" | "invalid_limit" | "invalid_cursor" | "invalid_idempotency_key" | "bad_request" | "missing_api_key" | "invalid_api_key" | "invalid_token" | "api_access_disabled" | "missing_scope" | "hostname_limit" | "forbidden" | "not_found" | "source_exists" | "redirect_loop" | "request_in_progress" | "body_too_large" | "plan_required" | "idempotency_key_reused" | "rate_limited" | "internal_error";
                 /** @description For people; may change. */
                 message: string;
                 /**
@@ -286,8 +445,13 @@ export interface components {
                  */
                 docs?: string;
                 errors?: {
+                    /** @description The field, e.g. `destinations[0].conditions`. */
                     field?: string;
                     message?: string;
+                    /** @description For a rule typed as CEL: where in it the problem is, counted from 0. */
+                    position?: number;
+                    /** @description For conditions: which one, as its index in `items`, then in its group. */
+                    condition_path?: number[];
                 }[];
             } & {
                 [key: string]: unknown;
@@ -386,7 +550,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The key lacks a permission (`missing_scope`), or the plan's hostname limit would be passed (`hostname_limit`). */
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -461,7 +625,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The key lacks a permission (`missing_scope`), or the plan's hostname limit would be passed (`hostname_limit`). */
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -470,7 +634,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description A source is already in another redirect of this organization (`source_exists`), or a request with the same `Idempotency-Key` is still running (`request_in_progress`). */
+            /** @description A source is already in another redirect of this organization (`source_exists`), the redirect would lead into a redirect loop with the organization's redirects (`redirect_loop`, with `route`), or a request with the same `Idempotency-Key` is still running (`request_in_progress`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -479,8 +643,70 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Several destinations or a rule were sent; one destination without a rule for now (`rules_not_available`). Or the `Idempotency-Key` was used with a different request (`idempotency_key_reused`). */
+            /** @description The `Idempotency-Key` was used with a different request (`idempotency_key_reused`). */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description More than 60 requests, or 20 changes, a minute with this key (`rate_limited`). The RateLimit header says when to retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    simulateNewRedirect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedirectInput"] & {
+                    visit?: components["schemas"]["SimulatedVisit"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Simulation"];
+                };
+            };
+            /** @description Invalid request. `error.errors` lists every invalid field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`missing_api_key`, `invalid_api_key`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -529,7 +755,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The key lacks a permission (`missing_scope`), or the plan's hostname limit would be passed (`hostname_limit`). */
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -586,7 +812,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The key lacks a permission (`missing_scope`), or the plan's hostname limit would be passed (`hostname_limit`). */
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -658,7 +884,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The key lacks a permission (`missing_scope`), or the plan's hostname limit would be passed (`hostname_limit`). */
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -676,17 +902,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description A source is already in another redirect (`source_exists`), or the redirect has destination rules the request would erase (`rules_required`). */
+            /** @description A source is already in another redirect (`source_exists`), or the redirect would lead into a redirect loop (`redirect_loop`, with `route`). */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Several destinations or a rule were sent (`rules_not_available`). */
-            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -739,7 +956,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The key lacks a permission (`missing_scope`), or the plan's hostname limit would be passed (`hostname_limit`). */
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -798,7 +1015,81 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The key lacks a permission (`missing_scope`), or the plan's hostname limit would be passed (`hostname_limit`). */
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such redirect in this organization (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description More than 60 requests, or 20 changes, a minute with this key (`rate_limited`). The RateLimit header says when to retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    simulateRedirect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The redirect's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RedirectPatch"] & {
+                    visit?: components["schemas"]["SimulatedVisit"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Simulation"];
+                };
+            };
+            /** @description Invalid request. `error.errors` lists every invalid field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`missing_api_key`, `invalid_api_key`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The key lacks a permission (`missing_scope`), the plan's hostname limit would be passed (`hostname_limit`), or the request uses a feature the plan doesn't include, such as destination rules (`plan_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;

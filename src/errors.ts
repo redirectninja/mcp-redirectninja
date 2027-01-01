@@ -22,6 +22,10 @@ const NEXT_STEP: Record<string, string> = {
         "The organization's plan doesn't allow more domains. Tell the user how many they use and allow (get_organization), and that they can upgrade at https://account.redirectninja.com/plan or remove a redirect they no longer need.",
     source_exists:
         "One of these sources (a domain or a URL on it) is already in another redirect. Find it with list_redirects (filter by its hostname) and offer to change that redirect instead.",
+    plan_required:
+        "The organization's plan doesn't include destination rules (from Ninja Adept). Tell the user: they can upgrade at https://account.redirectninja.com/plan, or keep one destination without rules.",
+    redirect_loop:
+        "The redirect would send visitors in a circle through the organization's own redirects, so it can never work. Show the user the route and ask where it should really go.",
     not_found:
         "No redirect with that id in this organization. Use list_redirects to find the right one.",
     rate_limited:
@@ -39,7 +43,9 @@ export function errorResult(err: unknown): CallToolResult {
 
     const lines = [`Redirect Ninja error (${err.code}): ${err.message}`];
     for (const e of err.details.errors ?? []) {
-        lines.push(`- ${e.field ? `${e.field}: ` : ""}${e.message ?? ""}`);
+        const where = e.condition_path?.length ? ` (condition ${e.condition_path.join(".")} in items, counted from 0)` :
+            typeof e.position === "number" ? ` (at character ${e.position} of the rule)` : "";
+        lines.push(`- ${e.field ? `${e.field}: ` : ""}${e.message ?? ""}${where}`);
     }
     if (err.retryAfterSeconds !== undefined) lines.push(`Retry after ${err.retryAfterSeconds} seconds.`);
     const next = NEXT_STEP[err.code];
