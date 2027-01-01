@@ -122,8 +122,17 @@ Then add `https://mcp.redirectninja.com/mcp` as a custom connector in claude.ai 
 
 ## Updating
 
-`npm run bundle:lambda`, then the same `sam deploy` (it remembers nothing between runs unless you
-save a `samconfig.toml`, which is git-ignored).
+From an up-to-date, clean `main`:
+
+```sh
+npm run deploy:lambda
+```
+
+`scripts/deploy-lambda.sh` bundles and runs `sam deploy` with the stack's own settings: the
+certificate ARN, domain, issuer and API URL are read from the deployed stack, and the OAuth public
+key from `https://auth.redirectninja.com/.well-known/jwks.json`. Nothing secret is stored in the
+repo. SAM shows the change set and asks before deploying. `AWS_REGION` (default eu-west-1) and
+`STACK` (default redirectninja-mcp) override the defaults.
 
 ## Run it locally
 
